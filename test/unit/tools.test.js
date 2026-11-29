@@ -7,6 +7,7 @@ import { scrubLine } from '../../tools/deploy-worker.mjs';
 const html = readFileSync(new URL('../fixtures/guide-synthetic.html', import.meta.url), 'utf8');
 // Same synthetic guide in the layout the private hub publishes (p.meta spans instead of div.date).
 const published = readFileSync(new URL('../fixtures/guide-synthetic-published.html', import.meta.url), 'utf8');
+const dated = readFileSync(new URL('../fixtures/guide-synthetic-dated.html', import.meta.url), 'utf8');
 
 describe('reflection extractor (synthetic guide)', () => {
   it('extracts 7-day weeks from the start; the last week runs to the end date', () => {
@@ -71,7 +72,39 @@ describe('reflection extractor (synthetic guide)', () => {
     expect(parseRange('October 21 – November 25, 2026')).toEqual({ start: '2026-10-21', end: '2026-11-25' });
     expect(parseRange('Dec 28, 2026 to Jan 31, 2027')).toEqual({ start: '2026-12-28', end: '2027-01-31' });
     expect(parseRange('Dec 28 – Jan 31, 2027')).toEqual({ start: '2026-12-28', end: '2027-01-31' });
+    expect(parseRange('December 1–31, 2026')).toEqual({ start: '2026-12-01', end: '2026-12-31' });
+    expect(parseRange('November 1–30, 2026')).toEqual({ start: '2026-11-01', end: '2026-11-30' });
+    expect(parseRange('Dec 1-31, 2026')).toEqual({ start: '2026-12-01', end: '2026-12-31' });
     expect(parseRange('no dates here')).toBeNull();
+  });
+
+  it('uses dates and themes from every dated week heading', () => {
+    const { guide, problems } = extractGuide(dated);
+    expect(problems).toEqual([]);
+    expect(guide.weeks.map((w) => [w.n, w.start, w.end])).toEqual([
+      [1, '2026-12-01', '2026-12-05'], [2, '2026-12-06', '2026-12-12'],
+      [3, '2026-12-13', '2026-12-19'], [4, '2026-12-20', '2026-12-24'],
+      [5, '2026-12-25', '2026-12-31'],
+    ]);
+    expect(guide.weeks.map((w) => w.theme)).toEqual(['Lorem ipsum', 'Lorem dolor', 'Lorem sit', 'Lorem amet', 'Lorem finale']);
+  });
+
+  it('extends the last dated week to the guide end', () => {
+    const weeks = ['1–7', '8–14', '15–21', '22–28'].map((span, i) => `<div class="week"><h3>Week ${i + 1} · Nov ${span} · Lorem ${i}</h3><p class="practice">lorem</p></div>`).join('');
+    const { guide, problems } = extractGuide(`<h1>Lorem</h1><div class="date">November 1–30, 2026</div>${weeks}`);
+    expect(problems).toEqual([]);
+    expect(guide.weeks.map((w) => [w.start, w.end])).toEqual([
+      ['2026-11-01', '2026-11-07'], ['2026-11-08', '2026-11-14'], ['2026-11-15', '2026-11-21'], ['2026-11-22', '2026-11-30'],
+    ]);
+  });
+
+  it('refuses non-tiling dated week headings', () => {
+    const broken = dated.replace('Dec 6–12', 'Dec 7–12');
+    expect(extractGuide(broken)).toMatchObject({ guide: null, problems: ['week_2_dates'] });
+  });
+
+  it('refuses a mix of dated and undated week headings', () => {
+    expect(extractGuide(dated.replace('Week 2 · Dec 6–12 · ', 'Week 2 · '))).toMatchObject({ guide: null, problems: ['week_dates_mixed'] });
   });
 });
 

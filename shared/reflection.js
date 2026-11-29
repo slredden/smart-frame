@@ -6,8 +6,8 @@ export const MAX_THEME = 160;
 export const MAX_PRACTICE = 1200; // the frame clamps long practice text to a few lines
 
 /**
- * Validates a guide: weeks are 7-day blocks from guide.start (the last may be shorter or longer up to
- * guide.end), numbered 1..n, contiguous, and exactly tile [start, end]. Returns a list of problems.
+ * Validates a guide: non-last weeks are 1–7 days, the last ends on guide.end (and is at most 14 days),
+ * numbered 1..n, contiguous, and exactly tile [start, end]. Returns a list of problems.
  */
 export function validateGuide(g) {
   const errs = [];
@@ -22,8 +22,7 @@ export function validateGuide(g) {
     if (w.n !== n) errs.push('week_' + n + '_number');
     if (w.start !== expect) errs.push('week_' + n + '_start');
     const last = i === g.weeks.length - 1;
-    const wantEnd = last ? guide.end : addDays(w.start, 6);
-    if (w.end !== wantEnd) errs.push('week_' + n + '_end');
+    if (last ? w.end !== guide.end : w.end < w.start || w.end > addDays(w.start, 6)) errs.push('week_' + n + '_end');
     if (last && (daysBetween(w.start, w.end) < 0 || daysBetween(w.start, w.end) > 13)) errs.push('week_' + n + '_length');
     if (typeof w.theme !== 'string' || !w.theme.trim() || w.theme.length > MAX_THEME) errs.push('week_' + n + '_theme');
     if (typeof w.practice !== 'string' || w.practice.length > MAX_PRACTICE) errs.push('week_' + n + '_practice');

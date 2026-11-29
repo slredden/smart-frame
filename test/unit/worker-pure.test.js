@@ -63,6 +63,34 @@ describe('reflection guide (synthetic)', () => {
     expect(validateGuide(g)).toEqual([]);
   });
 
+  it('accepts dated non-last weeks of five and seven days', () => {
+    const dated = JSON.parse(JSON.stringify(g));
+    dated.guide = { start: '2026-12-01', end: '2026-12-31' };
+    dated.weeks = [
+      { n: 1, start: '2026-12-01', end: '2026-12-05', theme: 'Lorem one', practice: '' },
+      { n: 2, start: '2026-12-06', end: '2026-12-12', theme: 'Lorem two', practice: '' },
+      { n: 3, start: '2026-12-13', end: '2026-12-19', theme: 'Lorem three', practice: '' },
+      { n: 4, start: '2026-12-20', end: '2026-12-24', theme: 'Lorem four', practice: '' },
+      { n: 5, start: '2026-12-25', end: '2026-12-31', theme: 'Lorem five', practice: '' },
+    ];
+    expect(validateGuide(dated)).toEqual([]);
+  });
+
+  it('rejects invalid week boundaries and long themes', () => {
+    const longer = JSON.parse(JSON.stringify(g)); longer.weeks[0].end = '2026-11-08';
+    const gap = JSON.parse(JSON.stringify(g)); gap.weeks[1].start = '2026-11-09';
+    const backwards = JSON.parse(JSON.stringify(g)); backwards.weeks[1].end = '2026-11-07';
+    const lastEnd = JSON.parse(JSON.stringify(g)); lastEnd.weeks[3].end = '2026-11-29';
+    const lastLong = JSON.parse(JSON.stringify(g)); lastLong.weeks[3].start = '2026-11-16';
+    const longTheme = JSON.parse(JSON.stringify(g)); longTheme.weeks[0].theme = 'l'.repeat(161);
+    expect(validateGuide(longer)).toContain('week_1_end');
+    expect(validateGuide(gap)).toContain('week_2_start');
+    expect(validateGuide(backwards)).toContain('week_2_end');
+    expect(validateGuide(lastEnd)).toContain('week_4_end');
+    expect(validateGuide(lastLong)).toContain('week_4_length');
+    expect(validateGuide(longTheme)).toContain('week_1_theme');
+  });
+
   it('rejects gaps and bad numbering', () => {
     const bad = JSON.parse(JSON.stringify(g));
     bad.weeks[1].start = '2026-11-09';
